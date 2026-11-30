@@ -1,7 +1,7 @@
 {
   "id": "recents",
   "name": "Recents",
-  "version": "2026.1129.1",
+  "version": "2026.1130.1",
   "minAppVersion": "1.14.4",
   "description": "Recent and pinned files in a sidebar pane.",
   "author": "khaister",
