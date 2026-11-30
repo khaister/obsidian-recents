@@ -3,7 +3,9 @@ set -eu
 
 # Obsidian requires three numeric version components, no v prefix, and release
 # attachments (main.js, manifest.json, styles.css) that match the tagged source.
-# main.js is built from the tag in a throwaway worktree, never from the working tree.
+# This script bumps the version and pushes the tag. The Release workflow
+# (.github/workflows/release.yml) then builds main.js from the tag and publishes the
+# release with build provenance attestations, which only work when GitHub Actions builds.
 #
 # Alpha and beta releases add a -alpha.N or -beta.N suffix, which BRAT installs.
 # Their version bump is committed only on the tag, never on main, because the
@@ -13,17 +15,18 @@ usage() {
   cat <<'EOF'
 Usage: scripts/release.sh [OPTIONS]
 
-Bump manifest.json, versions.json and package.json, commit, tag, push main and the tag, and
-publish a release with main.js, manifest.json and styles.css attached. Versions use YYYY.MMDD.N, starting
-at 1 each day, with leading zeroes removed from MMDD.
+Bump manifest.json, versions.json and package.json, commit, tag, and push main and the tag.
+Pushing the tag starts the Release workflow, which builds main.js and publishes a release with
+main.js, manifest.json and styles.css attached. Versions use YYYY.MMDD.N, starting at 1 each day,
+with leading zeroes removed from MMDD.
 
 Options:
   --alpha              Publish an alpha pre-release, YYYY.MMDD.N-alpha.K.
   --beta               Publish a beta pre-release, YYYY.MMDD.N-beta.K.
   --version <version>  Use an explicit x.y.z or x.y.z-alpha.K / -beta.K version, without a v prefix.
   --no-bump            Tag the current manifest version without a bump commit.
-  --no-release         Push the version and tag without publishing a release.
-  --release-only [tag] Publish an existing local tag (default: latest version).
+  --release-only [tag] Run the Release workflow again for a tag that is already pushed
+                       (default: latest version). Use it after a failed run.
   --dry-run            Print the version using local tags; make no changes.
   -h, --help           Show this help.
 
@@ -46,7 +49,6 @@ VERSION=""
 PRE=""
 RELEASE_TAG=""
 BUMP=1
-CREATE_RELEASE=1
 RELEASE_ONLY=0
 DRY_RUN=0
 
@@ -63,7 +65,6 @@ while [ "$#" -gt 0 ]; do
       shift
       ;;
     --no-bump) BUMP=0; shift ;;
-    --no-release) CREATE_RELEASE=0; shift ;;
     --release-only)
       RELEASE_ONLY=1
       if [ "$#" -ge 2 ] && [ "${2#-}" = "$2" ]; then
@@ -79,7 +80,6 @@ while [ "$#" -gt 0 ]; do
   esac
 done
 
-[ "$RELEASE_ONLY" -eq 0 ] || [ "$CREATE_RELEASE" -eq 1 ] || fail "--release-only and --no-release are contradictory."
 [ "$RELEASE_ONLY" -eq 0 ] || [ -z "$VERSION" ] || fail "Pass the tag after --release-only instead of using --version."
 [ -z "$PRE" ] || [ -z "$VERSION" ] || fail "--alpha and --beta pick the version; drop --version, or put the suffix in it."
 [ -z "$PRE" ] || [ "$RELEASE_ONLY" -eq 0 ] || fail "--release-only takes the tag as it is; drop --alpha or --beta."
@@ -87,7 +87,6 @@ done
 
 command -v git >/dev/null 2>&1 || fail "git is required."
 command -v python3 >/dev/null 2>&1 || fail "python3 is required."
-command -v pnpm >/dev/null 2>&1 || fail "pnpm is required to build main.js."
 REPO_DIR=$(CDPATH= cd "$(dirname "$0")/.." && pwd)
 cd "$REPO_DIR"
 
@@ -96,7 +95,7 @@ if [ "$DRY_RUN" -eq 0 ]; then
     [ "$(git branch --show-current)" = "main" ] || fail "Release must be run from main."
     [ -z "$(git status --porcelain)" ] || fail "Working tree is not clean. Commit changes before releasing."
   fi
-  if [ "$CREATE_RELEASE" -eq 1 ]; then
+  if [ "$RELEASE_ONLY" -eq 1 ]; then
     command -v gh >/dev/null 2>&1 || fail "GitHub CLI (gh) is required."
     gh auth status >/dev/null 2>&1 || fail "Authenticate with gh auth login before releasing."
   fi
@@ -110,6 +109,7 @@ if [ "$RELEASE_ONLY" -eq 1 ]; then
   [ -n "$RELEASE_TAG" ] || fail "No tags found to release."
   TAG="$RELEASE_TAG"
   git rev-parse --verify "refs/tags/$TAG^{commit}" >/dev/null 2>&1 || fail "Tag not found locally: $TAG"
+  [ "$DRY_RUN" -eq 1 ] || [ -n "$(git ls-remote --tags origin "refs/tags/$TAG")" ] || fail "Tag $TAG is not pushed to origin."
   MANIFEST=$(git show "$TAG:manifest.json")
 else
   MANIFEST=$(cat manifest.json)
@@ -223,34 +223,10 @@ elif [ "$RELEASE_ONLY" -eq 0 ]; then
   git tag -a "$TAG" -m "Release $TAG"
   git push --atomic origin main "refs/tags/$TAG"
 else
-  git push origin "refs/tags/$TAG"
-fi
-
-if [ "$CREATE_RELEASE" -eq 1 ]; then
-  # Build from the tag in a throwaway worktree, including when retrying an
-  # older release, so the attachments always match the tagged source.
-  BUILD_DIR=$(mktemp -d)
-  NOTES_FILE=$(mktemp)
-  trap 'git worktree remove --force "$BUILD_DIR" >/dev/null 2>&1 || true; rm -rf "$BUILD_DIR" "$NOTES_FILE"' EXIT
-  trap 'exit 1' HUP INT TERM
-  git worktree add --detach "$BUILD_DIR" "refs/tags/$TAG" >/dev/null
-  (cd "$BUILD_DIR" && pnpm install --frozen-lockfile && pnpm build) || fail "Build failed for tag $TAG."
-  [ -s "$BUILD_DIR/main.js" ] || fail "Built main.js is empty."
-  [ -s "$BUILD_DIR/styles.css" ] || fail "Tagged styles.css is empty."
-  # Notes list the commit subjects since the previous tag. GitHub's generated notes only list
-  # merged pull requests, so they come out empty when changes are pushed straight to main.
-  PREVIOUS_TAG=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
-  if [ -n "$PREVIOUS_TAG" ]; then RANGE="$PREVIOUS_TAG..$TAG"; else RANGE="$TAG"; fi
-  git log --no-merges --pretty='- %h %s' "$RANGE" | grep -v '^- [0-9a-f]* chore(release): ' > "$NOTES_FILE" || true
-  [ -s "$NOTES_FILE" ] || printf -- '- No changes since %s.\n' "${PREVIOUS_TAG:-the start}" > "$NOTES_FILE"
-  if [ -n "$PREVIOUS_TAG" ]; then
-    REPO_URL=$(gh repo view --json url --jq .url)
-    printf '\n**Full Changelog**: %s/compare/%s...%s\n' "$REPO_URL" "$PREVIOUS_TAG" "$TAG" >> "$NOTES_FILE"
-  fi
-  set -- --verify-tag --title "$TAG" --notes-file "$NOTES_FILE"
-  [ "$IS_PRE" -eq 0 ] || set -- "$@" --prerelease
-  gh release create "$TAG" "$BUILD_DIR/main.js" "$BUILD_DIR/manifest.json" "$BUILD_DIR/styles.css" "$@"
-  printf 'GitHub release created: %s\n' "$TAG"
+  gh workflow run release.yml --ref main -f tag="$TAG"
+  printf 'Started the Release workflow for: %s\n' "$TAG"
+  exit 0
 fi
 
 printf 'Created and pushed tag: %s\n' "$TAG"
+printf 'The Release workflow is publishing it. Watch it with: gh run watch\n'
