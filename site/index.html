@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recents for Obsidian</title>
+<meta name="description" content="A sidebar pane for Obsidian with the files you opened lately and the files you pinned, one click away.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237c5cf0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 3-6.7L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3Cpath d='M12 7v5l4 2'/%3E%3C/svg%3E">
+<style>
+:root {
+  --bg: #fbfbfd;
+  --panel: #ffffff;
+  --text: #1d1d24;
+  --muted: #5d5d6b;
+  --line: #e3e3ec;
+  --accent: #6d4fe0;
+  --accent-soft: #efeafe;
+  --code: #f1f0f7;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #17171c;
+    --panel: #1f1f26;
+    --text: #ececf2;
+    --muted: #a0a0b0;
+    --line: #2f2f3a;
+    --accent: #a590ff;
+    --accent-soft: #2a2542;
+    --code: #262630;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #17171c;
+  --panel: #1f1f26;
+  --text: #ececf2;
+  --muted: #a0a0b0;
+  --line: #2f2f3a;
+  --accent: #a590ff;
+  --accent-soft: #2a2542;
+  --code: #262630;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+a { color: var(--accent); }
+code {
+  background: var(--code);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 16px; }
+
+header.top { border-bottom: 1px solid var(--line); }
+header.top .wrap {
+  display: flex; align-items: center; justify-content: space-between;
+  height: 56px; gap: 16px;
+}
+.brand { font-weight: 700; color: var(--text); text-decoration: none; }
+nav { display: flex; gap: 18px; font-size: 0.92rem; }
+nav a { color: var(--muted); text-decoration: none; }
+nav a:hover { color: var(--text); }
+
+.hero { padding: 56px 0 40px; }
+.hero .wrap {
+  display: grid; grid-template-columns: 1.2fr 1fr; gap: 40px; align-items: center;
+}
+h1 { font-size: clamp(2rem, 5vw, 3rem); line-height: 1.15; margin: 0 0 16px; }
+.lead { font-size: 1.15rem; color: var(--muted); margin: 0 0 24px; }
+.btns { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn {
+  display: inline-block; padding: 10px 18px; border-radius: 8px;
+  font-weight: 600; text-decoration: none; border: 1px solid var(--line);
+  color: var(--text); background: var(--panel);
+}
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn.primary { color: #17171c; }
+}
+:root[data-theme="dark"] .btn.primary { color: #17171c; }
+.meta { margin: 16px 0 0; font-size: 0.9rem; color: var(--muted); }
+
+/* Drawn mock of the pane */
+.pane {
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px; font-size: 0.88rem; box-shadow: 0 8px 30px rgba(0,0,0,0.08);
+  max-width: 340px; width: 100%; margin-inline: auto;
+}
+.pane h4 {
+  margin: 10px 0 4px; padding-left: 4px; font-size: 0.72rem; letter-spacing: 0.05em;
+  text-transform: uppercase; color: var(--muted);
+}
+.pane h4:first-child { margin-top: 0; }
+.row { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; }
+.row.active { background: var(--accent-soft); }
+.row .name { flex: none; }
+.row .path { color: var(--muted); opacity: 0.8; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .act { margin-left: auto; color: var(--muted); font-size: 0.8rem; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
+.dot.g { background: #3aa675; } .dot.o { background: #d98a2b; } .dot.b { background: #3b82c4; }
+
+section { padding: 48px 0; }
+section + section { border-top: 1px solid var(--line); }
+h2 { font-size: 1.6rem; margin: 0 0 8px; }
+.sub { color: var(--muted); margin: 0 0 28px; max-width: 60ch; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.card h3 { margin: 0 0 6px; font-size: 1rem; }
+.card p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+
+.tablebox { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+tr:last-child td { border-bottom: none; }
+th { color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.04em; }
+td:first-child { white-space: nowrap; font-weight: 600; }
+.note { color: var(--muted); font-size: 0.9rem; margin-top: 12px; }
+
+ol.steps { padding-left: 20px; margin: 0 0 12px; }
+ol.steps li { margin-bottom: 6px; }
+
+footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 0.9rem; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+
+@media (max-width: 720px) {
+  .hero .wrap { grid-template-columns: 1fr; }
+  td:first-child { white-space: normal; }
+  nav { gap: 12px; }
+}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#">Recents</a>
+    <nav>
+      <a href="#features">Features</a>
+      <a href="#use">Use</a>
+      <a href="#settings">Settings</a>
+      <a href="#compare">Compare</a>
+      <a href="https://github.com/khaister/obsidian-recents">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+<div class="hero">
+  <div class="wrap">
+    <div>
+      <h1>Your recent and pinned files, one click away.</h1>
+      <p class="lead">Recents adds a sidebar pane to Obsidian with the files you opened lately and the files you pinned. One pane instead of two plugins.</p>
+      <div class="btns">
+        <a class="btn primary" href="https://community.obsidian.md/plugins/recents">Install</a>
+        <a class="btn" href="https://github.com/khaister/obsidian-recents">View on GitHub</a>
+      </div>
+      <p class="meta">Needs Obsidian 1.14.4 or newer. Works on desktop and mobile. GPL-3.0.</p>
+    </div>
+
+    <div class="pane" role="img" aria-label="Sketch of the Recents pane with a Pinned section and a Recent section">
+      <h4>Pinned</h4>
+      <div class="row"><span class="dot"></span><span class="name">Inbox</span><span class="path">home</span><span class="act">pin</span></div>
+      <div class="row"><span class="dot g"></span><span class="name">Reading list</span><span class="path">library</span><span class="act">pin</span></div>
+      <h4>Recent</h4>
+      <div class="row active"><span class="dot o"></span><span class="name">README</span><span class="path">h/im/bathroom</span><span class="act">x</span></div>
+      <div class="row"><span class="dot b"></span><span class="name">Meeting notes</span><span class="path">work</span><span class="act">x</span></div>
+      <div class="row"><span class="dot"></span><span class="name">README</span><span class="path">projects</span><span class="act">x</span></div>
+      <div class="row"><span class="dot g"></span><span class="name">Garden plan</span><span class="path">home</span><span class="act">x</span></div>
+    </div>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <h2>What it does</h2>
+    <p class="sub">Two lists in one pane, with enough control to keep them useful.</p>
+    <div class="cards">
+      <div class="card"><h3>Recent and pinned together</h3><p>A Pinned section and a Recent section. Collapse either one, hide it, or choose which goes on top.</p></div>
+      <div class="card"><h3>Reorder pins by dragging</h3><p>Drag a pinned file above or below another one to put your pins in the order you want.</p></div>
+      <div class="card"><h3>Tell same-named files apart</h3><p>Show each file's folder beside or below its name, and shorten long folder names, so two READMEs are never confusing.</p></div>
+      <div class="card"><h3>Jumps to the open tab</h3><p>Clicking a file that is already open takes you to that tab instead of opening a copy. You can turn this off.</p></div>
+      <div class="card"><h3>Files outside your vault</h3><p>Lists and pins files from outside your vault like any other file. Obsidian opens them on desktop only.</p></div>
+      <div class="card"><h3>Keeps out the noise</h3><p>List patterns such as <code>^daily/</code> or <code>\.png$</code> to keep those files out of Recent.</p></div>
+      <div class="card"><h3>Icons from Iconic</h3><p>If you use the Iconic plugin, the icons and colors you gave your files show next to their names.</p></div>
+      <div class="card"><h3>Pins sync, history stays local</h3><p>Pins and settings sync with your vault. Your phone and your computer each keep their own Recent list.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="use">
+  <div class="wrap">
+    <h2>Using the pane</h2>
+    <p class="sub">Open it with the history icon in the left ribbon, or run <strong>Recents: Open pane</strong> from the command palette. It opens as a tab in the left sidebar, and you can drag it next to the file explorer or anywhere else.</p>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>To do this</th><th>Do this</th></tr></thead>
+        <tbody>
+          <tr><td>Open a file</td><td>Click it. If the file is already open, you go to that tab.</td></tr>
+          <tr><td>Open in a new tab</td><td>Hold Ctrl (Cmd on a Mac) and click, or middle-click.</td></tr>
+          <tr><td>Pin or unpin a file</td><td>Click the pin icon on its row, or right-click the file anywhere in Obsidian and choose <strong>Pin to recents</strong> or <strong>Unpin from recents</strong>.</td></tr>
+          <tr><td>Reorder pins</td><td>Drag a pinned file above or below another one.</td></tr>
+          <tr><td>Remove from Recent</td><td>Click the x on its row.</td></tr>
+          <tr><td>Insert a link</td><td>Drag its row into a note.</td></tr>
+          <tr><td>Preview a file</td><td>Hold Ctrl (Cmd on a Mac) and hover over its row.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The command palette also has <strong>Pin current file</strong>, <strong>Unpin current file</strong>, <strong>Toggle pin for current file</strong> and <strong>Clear recent files</strong>.</p>
+  </div>
+</section>
+
+<section id="settings">
+  <div class="wrap">
+    <h2>Settings</h2>
+    <p class="sub">The defaults work without changes. These are the ones people reach for most. The <a href="https://github.com/khaister/obsidian-recents#settings">README</a> lists them all.</p>
+    <div class="tablebox">
+      <table>
+        <thead><tr><th>Setting</th><th>Default</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td>Section order</td><td>Pinned first</td><td>Chooses which section is on top.</td></tr>
+          <tr><td>Show pinned files in recent</td><td>On</td><td>Turn it off to show a pinned file only in the Pinned section.</td></tr>
+          <tr><td>Folder path</td><td>Beside the name</td><td>Off, beside the name, or below it.</td></tr>
+          <tr><td>Shorten folder names</td><td>Never</td><td>Cuts each folder to the fewest letters that still tell it apart, so <code>home/improvements/bathroom</code> can show as <code>h/im/bathroom</code>.</td></tr>
+          <tr><td>Maximum recent files</td><td>50</td><td>How many files Recent keeps, from 1 to 500.</td></tr>
+          <tr><td>Keep order when opening from the list</td><td>Off</td><td>A file you open from the pane stays where it is instead of jumping to the top.</td></tr>
+          <tr><td>Path patterns</td><td>None</td><td>Files to keep out of Recent, one pattern per line.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="compare">
+  <div class="wrap">
+    <h2>Compared with other plugins</h2>
+    <p class="sub">Recents puts a recent list and pins in one pane, which otherwise takes two plugins.</p>
+    <div class="tablebox">
+      <table>
+        <thead><tr>
+          <th></th>
+          <th>Recents</th>
+          <th><a href="https://github.com/tgrosinger/recent-files-obsidian">Recent Files</a></th>
+          <th><a href="https://github.com/valenzine/obsidian-pin-to-top">Pin to Top</a></th>
+        </tr></thead>
+        <tbody>
+          <tr><td>Where it shows</td><td>Its own sidebar pane</td><td>Its own sidebar pane</td><td>Top of the file explorer</td></tr>
+          <tr><td>Recently opened files</td><td>Yes</td><td>Yes</td><td>No</td></tr>
+          <tr><td>Pin files</td><td>Yes</td><td>No</td><td>Yes</td></tr>
+          <tr><td>Pin folders</td><td>No</td><td>No</td><td>Yes</td></tr>
+          <tr><td>Reorder pins by dragging</td><td>Yes</td><td>n/a</td><td>No</td></tr>
+          <tr><td>Recent list across devices</td><td>Each device keeps its own</td><td>One list, synced</td><td>n/a</td></tr>
+          <tr><td>Leave out files by tag or bookmark</td><td>No</td><td>Yes</td><td>n/a</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">The <a href="https://github.com/khaister/obsidian-recents#compared-with-recent-files-and-pin-to-top">full table</a> is in the README, with links to the issues behind each difference.</p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p>Install Recents from its <a href="https://community.obsidian.md/plugins/recents">page in the Obsidian plugin directory</a>, then turn it on.</p>
+    <p class="note">To install it by hand, see the <a href="https://github.com/khaister/obsidian-recents/blob/main/docs/development.md">development notes</a>.</p>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Recents is free software under the <a href="https://github.com/khaister/obsidian-recents/blob/main/LICENSE">GNU GPL v3</a>.</span>
+    <span>
+      <a href="https://github.com/khaister/obsidian-recents">Source</a> ·
+      <a href="https://github.com/khaister/obsidian-recents/issues">Report an issue</a>
+    </span>
+  </div>
+</footer>
+
+</body>
+</html>
