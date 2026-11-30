@@ -186,7 +186,7 @@ export default class RecentsPlugin extends Plugin {
     activeFileCommand("toggle-pin-current", "Toggle pin for current file", (p) => this.store.togglePin(p), () => true);
 
     this.addCommand({
-      id: "clear-recents",
+      id: "clear-recent-files",
       name: "Clear recent files",
       callback: () => this.store.clearRecents(),
     });
