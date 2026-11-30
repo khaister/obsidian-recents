@@ -1,0 +1,43 @@
+name: Feature request
+description: Suggest a change or something new for the plugin.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. Please look through the open issues first to see if it is already there. If it is, add a thumbs up to that issue instead of opening a new one.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation you are in and what is hard about it today. This matters more than the solution.
+      placeholder: "When I have many files with the same name, ..."
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like to see?
+      description: How you imagine it working. A sketch or screenshot is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do now instead?
+      description: Any workaround, another plugin, or a setting that comes close.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Which part is it about?
+      options:
+        - Pinned section
+        - Recent section
+        - Rows and how files are shown
+        - Plugin options
+        - Commands or the ribbon icon
+        - Mobile
+        - Somewhere else
+    validations:
+      required: true
