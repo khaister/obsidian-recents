@@ -230,13 +230,24 @@ if [ "$CREATE_RELEASE" -eq 1 ]; then
   # Build from the tag in a throwaway worktree, including when retrying an
   # older release, so the attachments always match the tagged source.
   BUILD_DIR=$(mktemp -d)
-  trap 'git worktree remove --force "$BUILD_DIR" >/dev/null 2>&1 || true; rm -rf "$BUILD_DIR"' EXIT
+  NOTES_FILE=$(mktemp)
+  trap 'git worktree remove --force "$BUILD_DIR" >/dev/null 2>&1 || true; rm -rf "$BUILD_DIR" "$NOTES_FILE"' EXIT
   trap 'exit 1' HUP INT TERM
   git worktree add --detach "$BUILD_DIR" "refs/tags/$TAG" >/dev/null
   (cd "$BUILD_DIR" && pnpm install --frozen-lockfile && pnpm build) || fail "Build failed for tag $TAG."
   [ -s "$BUILD_DIR/main.js" ] || fail "Built main.js is empty."
   [ -s "$BUILD_DIR/styles.css" ] || fail "Tagged styles.css is empty."
-  set -- --verify-tag --title "$TAG" --generate-notes
+  # Notes list the commit subjects since the previous tag. GitHub's generated notes only list
+  # merged pull requests, so they come out empty when changes are pushed straight to main.
+  PREVIOUS_TAG=$(git describe --tags --abbrev=0 "$TAG^" 2>/dev/null || true)
+  if [ -n "$PREVIOUS_TAG" ]; then RANGE="$PREVIOUS_TAG..$TAG"; else RANGE="$TAG"; fi
+  git log --no-merges --pretty='- %h %s' "$RANGE" | grep -v '^- [0-9a-f]* chore(release): ' > "$NOTES_FILE" || true
+  [ -s "$NOTES_FILE" ] || printf -- '- No changes since %s.\n' "${PREVIOUS_TAG:-the start}" > "$NOTES_FILE"
+  if [ -n "$PREVIOUS_TAG" ]; then
+    REPO_URL=$(gh repo view --json url --jq .url)
+    printf '\n**Full Changelog**: %s/compare/%s...%s\n' "$REPO_URL" "$PREVIOUS_TAG" "$TAG" >> "$NOTES_FILE"
+  fi
+  set -- --verify-tag --title "$TAG" --notes-file "$NOTES_FILE"
   [ "$IS_PRE" -eq 0 ] || set -- "$@" --prerelease
   gh release create "$TAG" "$BUILD_DIR/main.js" "$BUILD_DIR/manifest.json" "$BUILD_DIR/styles.css" "$@"
   printf 'GitHub release created: %s\n' "$TAG"

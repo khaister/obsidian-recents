@@ -55,7 +55,7 @@ The logic that does not need Obsidian (`src/model.ts`, `src/store.ts`) has unit 
 
 ## Releasing
 
-Run `make release` from a clean `main` branch. It picks the next date-based version (`YYYY.MMDD.N`, starting at 1 each day) and commits it to `manifest.json`, `versions.json` and `package.json`. Then it tags that commit without a `v` prefix and pushes `main` and the tag together. Finally it builds `main.js` from the tag in a temporary worktree and publishes a GitHub release with `main.js`, `manifest.json` and `styles.css` attached. It needs Git, Python 3, pnpm and a signed-in [GitHub CLI](https://cli.github.com/).
+Run `make release` from a clean `main` branch. It picks the next date-based version (`YYYY.MMDD.N`, starting at 1 each day) and commits it to `manifest.json`, `versions.json` and `package.json`. Then it tags that commit without a `v` prefix and pushes `main` and the tag together. Finally it builds `main.js` from the tag in a temporary worktree and publishes a GitHub release with `main.js`, `manifest.json` and `styles.css` attached. The release notes list the commit subjects since the previous tag, plus a link to the full comparison. GitHub's own generated notes only list merged pull requests, so they would be empty for changes pushed straight to `main`. It needs Git, Python 3, pnpm and a signed-in [GitHub CLI](https://cli.github.com/).
 
 ```sh
 make release-dry-run
