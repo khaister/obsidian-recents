@@ -1,6 +1,6 @@
 {
   "name": "obsidian-recents",
-  "version": "0.0.0",
+  "version": "2026.1129.1",
   "private": true,
   "description": "Recent and pinned files for Obsidian, in a sidebar pane.",
   "main": "main.js",
