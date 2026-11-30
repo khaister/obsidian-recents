@@ -4,7 +4,7 @@ Recents adds a sidebar pane with the files you opened lately and the files you p
 
 ## Install
 
-In Obsidian, open Settings, go to Community plugins, choose Browse, and search for Recents. Install it, then turn it on.
+Install Recents from its [page in the Obsidian plugin directory](https://community.obsidian.md/plugins/recents), then turn it on.
 
 Recents needs Obsidian 1.14.4 or newer. To install it by hand, see [development.md](docs/development.md).
 
