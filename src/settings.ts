@@ -1,7 +1,7 @@
 import { PluginSettingTab, type App, type Setting, type SettingDefinitionItem } from "obsidian";
 import { compilePatterns } from "./model";
 import type RecentsPlugin from "./main";
-import { MAX_ITEMS_LIMIT, MAX_KEEP_FOLDERS, MAX_TOOLTIP_DELAY, type PathLocation, type SectionOrder, type ShortenMode, type TooltipMode, type TooltipPosition } from "./types";
+import { MAX_ITEMS_LIMIT, MAX_KEEP_FOLDERS, MAX_MODIFIED_HOURS, MAX_TOOLTIP_DELAY, type PathLocation, type SectionOrder, type ShortenMode, type TooltipMode, type TooltipPosition } from "./types";
 
 function lines(text: string): string[] {
   return text
@@ -25,18 +25,39 @@ export class RecentsSettingTab extends PluginSettingTab {
         heading: "Sections",
         items: [
           { name: "Show pinned section", control: { type: "toggle", key: "showPinned" } },
-          { name: "Show recent section", control: { type: "toggle", key: "showRecent" } },
+          { name: "Show recently opened section", control: { type: "toggle", key: "showRecent" } },
+          {
+            name: "Show recently added/modified section",
+            desc: "List files added or changed lately, whether by you, an AI agent, sync or anything else. Goes by file timestamps.",
+            control: { type: "toggle", key: "showModified" },
+          },
+          {
+            name: "Hours to look back",
+            desc: "How recently a file must have been added or modified to be listed.",
+            visible: () => this.plugin.store.settings.showModified,
+            control: {
+              type: "number",
+              key: "modifiedHours",
+              min: 1,
+              max: MAX_MODIFIED_HOURS,
+              step: 1,
+              validate: (value) =>
+                Number.isInteger(value) && value >= 1 && value <= MAX_MODIFIED_HOURS
+                  ? undefined
+                  : "Enter a whole number from 1 to " + MAX_MODIFIED_HOURS,
+            },
+          },
           {
             name: "Section order",
             control: {
               type: "dropdown",
               key: "sectionOrder",
-              options: { "pinned-first": "Pinned first", "recent-first": "Recent first" },
+              options: { "pinned-first": "Pinned first", "recent-first": "Recently opened first" },
             },
           },
           {
-            name: "Show pinned files in recent",
-            desc: "A pinned file also shows in the recent section. Turn it off to show it only in the pinned section.",
+            name: "Show pinned files in recently opened",
+            desc: "A pinned file also shows in the recently opened section. Turn it off to show it only in the pinned section.",
             control: { type: "toggle", key: "showPinnedInRecent" },
           },
         ],
@@ -133,11 +154,11 @@ export class RecentsSettingTab extends PluginSettingTab {
       },
       {
         type: "group",
-        heading: "Recent list",
+        heading: "Lists",
         items: [
           {
-            name: "Maximum recent files",
-            desc: "Older files drop off the end of the list.",
+            name: "Maximum files per list",
+            desc: "Older files drop off the end of the recently opened and recently added/modified lists.",
             control: {
               type: "number",
               key: "maxItems",
@@ -161,7 +182,7 @@ export class RecentsSettingTab extends PluginSettingTab {
             control: { type: "toggle", key: "focusExistingTab" },
           },
           {
-            name: "Clear recent files",
+            name: "Clear recently opened files",
             desc: "Pinned files are not affected.",
             action: () => this.plugin.store.clearRecents(),
           },
@@ -173,7 +194,7 @@ export class RecentsSettingTab extends PluginSettingTab {
         items: [
           {
             name: "Path patterns",
-            desc: "Files to keep out of the recent list, one regular expression per line, matched against the full path.",
+            desc: "Files to keep out of the recently opened and recently added/modified lists, one regular expression per line, matched against the full path.",
             render: (setting) => this.renderPathPatterns(setting),
           },
         ],
@@ -213,6 +234,10 @@ export class RecentsSettingTab extends PluginSettingTab {
         return settings.showRecent;
       case "sectionOrder":
         return settings.sectionOrder;
+      case "showModified":
+        return settings.showModified;
+      case "modifiedHours":
+        return settings.modifiedHours;
       case "showPinnedInRecent":
         return settings.showPinnedInRecent;
       case "pathLocation":
@@ -250,6 +275,10 @@ export class RecentsSettingTab extends PluginSettingTab {
           return store.updateSettings({ showPinned: value });
         case "showRecent":
           return store.updateSettings({ showRecent: value });
+        case "showModified":
+          store.updateSettings({ showModified: value });
+          // Hours to look back only shows while the section is on.
+          return this.update();
         case "showPinnedInRecent":
           return store.updateSettings({ showPinnedInRecent: value });
         case "absolutePath":
@@ -265,6 +294,7 @@ export class RecentsSettingTab extends PluginSettingTab {
       }
     }
     if (typeof value === "number") {
+      if (key === "modifiedHours") return store.updateSettings({ modifiedHours: value });
       if (key === "maxItems") return store.updateSettings({ maxItems: value });
       if (key === "tooltipDelay") return store.updateSettings({ tooltipDelay: value });
       if (key === "keepFolders") return store.updateSettings({ keepFolders: value });

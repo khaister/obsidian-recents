@@ -1,4 +1,4 @@
-export type SectionId = "pinned" | "recent";
+export type SectionId = "pinned" | "recent" | "modified";
 
 export type SectionOrder = "pinned-first" | "recent-first";
 
@@ -19,6 +19,10 @@ export interface RecentsSettings {
   maxItems: number;
   showPinned: boolean;
   showRecent: boolean;
+  /** List files added or modified lately, by anyone or anything. */
+  showModified: boolean;
+  /** How far back the added or modified list looks. */
+  modifiedHours: number;
   sectionOrder: SectionOrder;
   /** List a pinned file in the recent section too. */
   showPinnedInRecent: boolean;
@@ -57,10 +61,14 @@ export const MAX_TOOLTIP_DELAY = 2000;
 
 export const MAX_KEEP_FOLDERS = 10;
 
+export const MAX_MODIFIED_HOURS = 720;
+
 export const DEFAULT_SETTINGS: RecentsSettings = {
   maxItems: 50,
   showPinned: true,
   showRecent: true,
+  showModified: false,
+  modifiedHours: 24,
   sectionOrder: "pinned-first",
   showPinnedInRecent: true,
   pathLocation: "beside",
@@ -74,5 +82,5 @@ export const DEFAULT_SETTINGS: RecentsSettings = {
   focusExistingTab: true,
   keepOrderOnListClick: false,
   omittedPaths: [],
-  collapsed: { pinned: false, recent: false },
+  collapsed: { pinned: false, recent: false, modified: false },
 };

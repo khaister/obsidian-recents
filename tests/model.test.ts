@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  changedSince,
   compilePatterns,
   displayPath,
   folderLabel,
@@ -99,7 +100,7 @@ describe("sanitize", () => {
     expect(out.settings.maxItems).toBe(500);
     expect(out.settings.showPinned).toBe(true);
     expect(out.settings.sectionOrder).toBe("recent-first");
-    expect(out.settings.collapsed).toEqual({ pinned: true, recent: false });
+    expect(out.settings.collapsed).toEqual({ pinned: true, recent: false, modified: false });
     expect(out.pins).toEqual(["a", "b"]);
   });
 
@@ -250,5 +251,43 @@ describe("path display", () => {
     expect(sanitize({ settings: { showPath: true } }).settings.pathLocation).toBe("beside");
     expect(sanitize({ settings: { pathLocation: "below", showPath: false } }).settings.pathLocation).toBe("below");
     expect(sanitize({}).settings.pathLocation).toBe("beside");
+  });
+});
+
+describe("changedSince", () => {
+  const hour = 3_600_000;
+  const now = 100 * hour;
+  const file = (path: string, mtimeAgo: number, ctimeAgo = 90) => ({
+    path,
+    stat: { mtime: now - mtimeAgo * hour, ctime: now - ctimeAgo * hour },
+  });
+  const paths = (files: { path: string }[], max = 10, omitted: (p: string) => boolean = () => false) =>
+    changedSince(files as ReturnType<typeof file>[], now, 24, max, omitted).map((f) => f.path);
+
+  it("keeps files inside the window, newest first, including the edge", () => {
+    expect(paths([file("old", 25), file("edge", 24), file("new", 1)])).toEqual(["new", "edge"]);
+  });
+
+  it("counts a newly added file that carries an old modified time", () => {
+    expect(paths([file("copied", 80, 2)])).toEqual(["copied"]);
+  });
+
+  it("caps the list and leaves out omitted paths", () => {
+    const files = [file("a", 1), file("skip", 2), file("b", 3), file("c", 4)];
+    expect(paths(files, 2, (p) => p === "skip")).toEqual(["a", "b"]);
+  });
+});
+
+describe("added or modified settings", () => {
+  it("is off with a 24 hour window for data saved by older versions", () => {
+    const { settings } = sanitize({ settings: { collapsed: { recent: true } } });
+    expect(settings.showModified).toBe(false);
+    expect(settings.modifiedHours).toBe(24);
+    expect(settings.collapsed.modified).toBe(false);
+  });
+
+  it("clamps the window", () => {
+    expect(sanitize({ settings: { modifiedHours: 0 } }).settings.modifiedHours).toBe(1);
+    expect(sanitize({ settings: { modifiedHours: 9999 } }).settings.modifiedHours).toBe(720);
   });
 });

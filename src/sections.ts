@@ -1,6 +1,7 @@
 import { FileSystemAdapter, Keymap, Menu, TFolder, setIcon, setTooltip, type App, type HoverParent, type PaneType, type TFile } from "obsidian";
 import { getFileIcon, knownIconIds, renderIcon } from "./iconic";
 import {
+  changedSince,
   folderLabel,
   folderSegments,
   fullPathLabel,
@@ -27,6 +28,15 @@ export interface SectionsHost {
 /** Path of the pinned row being dragged, if any. */
 let draggingPin: string | null = null;
 
+/** Paths for the added or modified section, or none while it is off. */
+export function modifiedPaths(app: App, store: Store): string[] {
+  const { showModified, modifiedHours, maxItems } = store.settings;
+  if (!showModified) return [];
+  return changedSince(app.vault.getFiles(), Date.now(), modifiedHours, maxItems, (p) => store.pathOmitted(p)).map(
+    (file) => file.path,
+  );
+}
+
 /** Draw the enabled sections into `container`. Used by the pane today and any other host later. */
 export function renderSections(container: HTMLElement, host: SectionsHost): () => void {
   container.empty();
@@ -38,13 +48,21 @@ export function renderSections(container: HTMLElement, host: SectionsHost): () =
 
   const sections: { id: SectionId; title: string; paths: string[]; visible: boolean }[] = [
     { id: "pinned", title: "Pinned", paths: pinned, visible: settings.showPinned },
-    { id: "recent", title: "Recent", paths: recent, visible: settings.showRecent },
+    { id: "recent", title: "Recently opened", paths: recent, visible: settings.showRecent },
   ];
   if (settings.sectionOrder === "recent-first") sections.reverse();
 
+  // Always last, whichever order the other two are in.
+  sections.push({
+    id: "modified",
+    title: "Recently added/modified",
+    paths: modifiedPaths(host.app, host.store),
+    visible: settings.showModified,
+  });
+
   const visible = sections.filter((s) => s.visible);
   if (visible.length === 0) {
-    container.createDiv({ cls: "recents-empty", text: "Both sections are hidden. Turn one on in the Recents settings." });
+    container.createDiv({ cls: "recents-empty", text: "All sections are hidden. Turn one on in the Recents settings." });
     return () => undefined;
   }
   for (const section of visible) renderSection(container, host, section.id, section.title, section.paths, fits);
@@ -189,6 +207,10 @@ function renderSection(
     const hidden = paths.length > 0;
     let text = "Nothing opened yet.";
     if (id === "pinned") text = "Nothing pinned yet. Use the pin icon on a file.";
+    if (id === "modified") {
+      const { modifiedHours } = store.settings;
+      text = `Nothing added or modified in the last ${modifiedHours === 1 ? "hour" : `${modifiedHours} hours`}.`;
+    }
     if (hidden) text = "None of these files can be found on this device.";
     body.createDiv({ cls: "recents-empty", text });
     return;
@@ -294,7 +316,7 @@ function renderRow(
   if (id === "recent") {
     const removeButton = actions.createDiv({
       cls: "recents-action clickable-icon",
-      attr: { "aria-label": "Remove from recent", role: "button" },
+      attr: { "aria-label": "Remove from recently opened", role: "button" },
     });
     setIcon(removeButton, "x");
     removeButton.addEventListener("click", (evt) => {
@@ -358,7 +380,7 @@ function showRowMenu(evt: MouseEvent, host: SectionsHost, id: SectionId, file: T
   if (id === "recent") {
     menu.addItem((item) =>
       item
-        .setTitle("Remove from recent")
+        .setTitle("Remove from recently opened")
         .setIcon("x")
         .setSection("pin")
         .onClick(() => store.removeRecent(file.path)),

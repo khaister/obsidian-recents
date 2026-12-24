@@ -187,7 +187,7 @@ export default class RecentsPlugin extends Plugin {
 
     this.addCommand({
       id: "clear-recent-files",
-      name: "Clear recent files",
+      name: "Clear recently opened files",
       callback: () => this.store.clearRecents(),
     });
   }

@@ -2,6 +2,7 @@ import {
   DEFAULT_SETTINGS,
   MAX_ITEMS_LIMIT,
   MAX_KEEP_FOLDERS,
+  MAX_MODIFIED_HOURS,
   MAX_TOOLTIP_DELAY,
   type PathLocation,
   type PersistedData,
@@ -252,10 +253,14 @@ export function sanitize(raw: unknown): PersistedData {
     typeof s.tooltipDelay === "number" && Number.isFinite(s.tooltipDelay) ? s.tooltipDelay : DEFAULT_SETTINGS.tooltipDelay;
   const keepRaw =
     typeof s.keepFolders === "number" && Number.isFinite(s.keepFolders) ? s.keepFolders : DEFAULT_SETTINGS.keepFolders;
+  const hoursRaw =
+    typeof s.modifiedHours === "number" && Number.isFinite(s.modifiedHours) ? s.modifiedHours : DEFAULT_SETTINGS.modifiedHours;
   const settings: RecentsSettings = {
     maxItems: Math.min(MAX_ITEMS_LIMIT, Math.max(1, Math.round(maxRaw))),
     showPinned: asBool(s.showPinned, DEFAULT_SETTINGS.showPinned),
     showRecent: asBool(s.showRecent, DEFAULT_SETTINGS.showRecent),
+    showModified: asBool(s.showModified, DEFAULT_SETTINGS.showModified),
+    modifiedHours: Math.min(MAX_MODIFIED_HOURS, Math.max(1, Math.round(hoursRaw))),
     sectionOrder: asOrder(s.sectionOrder),
     showPinnedInRecent: asBool(
       s.showPinnedInRecent,
@@ -275,11 +280,39 @@ export function sanitize(raw: unknown): PersistedData {
     collapsed: {
       pinned: asBool(collapsed.pinned, false),
       recent: asBool(collapsed.recent, false),
+      modified: asBool(collapsed.modified, false),
     },
   };
 
   const pins = [...new Set(asStringArray(root.pins))];
   return { settings, pins };
+}
+
+/** The parts of a vault file the added or modified list reads. */
+export interface StampedFile {
+  path: string;
+  stat: { ctime: number; mtime: number };
+}
+
+/**
+ * Files created or modified in the last `hours` before `now`, newest first. The
+ * newer of the two times counts, so a file that arrives with an old modified
+ * time still shows as added.
+ */
+export function changedSince<T extends StampedFile>(
+  files: T[],
+  now: number,
+  hours: number,
+  max: number,
+  omitted: (path: string) => boolean,
+): T[] {
+  const cutoff = now - hours * 3_600_000;
+  return files
+    .map((file) => ({ file, at: Math.max(file.stat.ctime, file.stat.mtime) }))
+    .filter(({ file, at }) => at >= cutoff && !omitted(file.path))
+    .sort((a, b) => b.at - a.at)
+    .slice(0, max)
+    .map(({ file }) => file);
 }
 
 /** Read the per-device recents list. Anything else becomes an empty list. */
