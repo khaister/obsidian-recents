@@ -26,6 +26,23 @@ The pane has two sections, **Pinned** and **Recent**. Click a section title to c
 
 The command palette also has **Pin current file**, **Unpin current file**, **Toggle pin for current file** and **Clear recent files**.
 
+## What shows in Recent
+
+A file moves to the top of Recent when it becomes the active file in Obsidian. That happens when you:
+
+- click it in the file explorer, the quick switcher, search results, a link or this pane
+- create a note that opens right away, such as a daily note
+- switch to its tab, go back or forward to it, or close another tab so that it takes focus
+
+A file that a plugin, an `obsidian://` link or the Obsidian CLI opens counts too.
+
+These do not move a file to the top:
+
+- editing it on disk without opening it, as coding agents and sync tools do
+- pinning it
+- opening it from this pane while **Keep order when opening from the list** is on, if it is already listed
+- opening it when its path matches one of your **Path patterns**
+
 ## Icons
 
 If you use the [Iconic](https://github.com/gfxholo/iconic) plugin, the icons and colors you gave your files show next to their names. Files without an icon stay plain, and if Iconic is off, the pane looks as it would without it. After you change an icon, reopen the pane to see it.
